@@ -14,4 +14,4 @@
 已添加媒体播放/暂停/快进/快退键及横屏进度条的初步处理；仍须验证真实遥控器事件映射、播放器控制栏及旧 WebView 兼容。当前为首轮实现，不宣称上述实机验收已通过。
 
 ## 构建
-`Android TV preview` workflow 在 feature/android-tv 推送时构建 ARM32/ARM64 debug APK，并验证签名及 ABI。预览版沿用上游 Android 包名 com.hghub.player，可能与上游签名冲突，避免直接覆盖安装。调试签名不保证跨构建一致，不作为稳定发布版。
+`Android TV preview` workflow 在 feature/android-tv → main 的 PR 更新时构建 ARM32/ARM64 debug APK，并验证签名及 ABI。预览版沿用上游 Android 包名 com.hghub.player，可能与上游签名冲突，避免直接覆盖安装。调试签名不保证跨构建一致，不作为稳定发布版。
