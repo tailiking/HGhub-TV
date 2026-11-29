@@ -8,11 +8,12 @@ const selector = 'button, a[href], input:not([type="hidden"]), select, textarea,
 function available(el: HTMLElement): boolean {
   if (!el.isConnected || el.matches(':disabled,[aria-disabled="true"]') ||
       el.closest('[hidden],[inert],[aria-hidden="true"],.invisible,.is-hidden')) return false;
+  if (getComputedStyle(el).pointerEvents === "none") return false;
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return false;
   for (let node: HTMLElement | null = el; node; node = node.parentElement) {
     const s = getComputedStyle(node);
-    if (s.visibility === "hidden" || s.display === "none" || Number(s.opacity) === 0 || s.pointerEvents === "none") return false;
+    if (s.visibility === "hidden" || s.display === "none" || Number(s.opacity) === 0) return false;
   }
   return true;
 }
@@ -80,13 +81,19 @@ export function useTVRemote(route: string, back: () => void) {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || event.isComposing || event.ctrlKey || event.altKey || event.metaKey) return;
       const active = document.activeElement;
-      const editing = active instanceof HTMLElement && active.matches("input, textarea, select, [contenteditable=true]");
+      const editing = active instanceof HTMLElement && active.matches("input:not([type=range]):not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select, [contenteditable=true]");
+      const range = active instanceof HTMLElement && active.matches("input[type=range]");
       if (event.key === "Escape" || event.key === "BrowserBack" || event.key === "GoBack") {
-        if (editing && active instanceof HTMLElement) { active.blur(); schedule(); }
+        if (editing && active instanceof HTMLElement) { active.blur(); const next = pickInitial(candidates().filter(el => !el.matches("input, textarea, select, [contenteditable=true]"))); if (next) focus(next); }
         else back();
         event.preventDefault(); event.stopImmediatePropagation(); return;
       }
-      if (editing || !directions.has(event.key)) return;
+      if (editing) return;
+      if ((event.key === "Select" || event.key === "Accept") && active instanceof HTMLElement && candidates().includes(active) && !event.repeat) {
+        active.click(); event.preventDefault(); event.stopImmediatePropagation(); return;
+      }
+      if (range && (event.key === "ArrowLeft" || event.key === "ArrowRight")) return;
+      if (!directions.has(event.key)) return;
       const items = candidates();
       const current = active instanceof HTMLElement && items.includes(active) ? active : undefined;
       event.preventDefault(); event.stopImmediatePropagation();
