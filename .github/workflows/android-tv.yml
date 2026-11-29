@@ -1,0 +1,85 @@
+name: Android TV preview
+on:
+  pull_request:
+    branches: ["main"]
+    types: [opened, synchronize, reopened, ready_for_review]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: android-tv-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    if: github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feature/android-tv')
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+          key: android-tv
+      - name: Android SDK / NDK
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK" >> "$GITHUB_ENV"
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358"
+          echo "NDK_HOME=$SDK/ndk/28.2.13676358" >> "$GITHUB_ENV"
+          echo "LIBCLANG_PATH=$SDK/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/lib" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - name: Validate frontend
+        run: pnpm build
+      - name: Generate and configure Android
+        run: |
+          pnpm tauri android init --ci
+          node scripts/sync-android-icons.mjs
+          node scripts/sync-android-network.mjs
+          node scripts/sync-android-network.mjs
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET
+          r=ET.parse('src-tauri/gen/android/app/src/main/AndroidManifest.xml').getroot()
+          a='{http://schemas.android.com/apk/res/android}'
+          assert sum(c.get(a+'name')=='android.intent.category.LEANBACK_LAUNCHER' for c in r.iter('category')) == 1
+          assert any(x.get(a+'screenOrientation')=='landscape' for x in r.iter('activity'))
+          assert any(x.get(a+'name')=='android.hardware.touchscreen' and x.get(a+'required')=='false' for x in r.iter('uses-feature'))
+          PY
+      - name: Build test APKs (debug signing)
+        run: pnpm tauri android build --debug --apk --split-per-abi --target aarch64 armv7 --ci
+      - name: Verify APKs
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          for abi in armeabi-v7a arm64-v8a; do
+            case "$abi" in armeabi-v7a) name=arm;; arm64-v8a) name=arm64;; esac
+            found=0
+            while IFS= read -r -d '' f; do
+              if unzip -Z1 "$f" | grep "^lib/$abi/.*\.so$" >/dev/null; then
+                "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify "$f"
+                cp "$f" "artifacts/HGhub-TV-preview-$name.apk"
+                found=1
+                break
+              fi
+            done < <(find src-tauri/gen/android/app/build/outputs/apk -name '*.apk' -print0)
+            test "$found" = 1
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: HGhub-TV-preview
+          path: artifacts/*.apk
+          if-no-files-found: error

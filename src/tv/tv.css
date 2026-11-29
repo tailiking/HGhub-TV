@@ -1,0 +1,25 @@
+/* Fork Android build: ten-foot interface without changing the plugin protocol. */
+.hg-tv { font-size: 18px; }
+.hg-tv button:focus, .hg-tv a:focus, .hg-tv input:focus,
+.hg-tv select:focus, .hg-tv textarea:focus, .hg-tv summary:focus,
+.hg-tv [tabindex]:focus {
+  outline: 3px solid #60cdff !important;
+  outline-offset: 2px;
+  box-shadow: inset 0 0 0 2px #60cdff, 0 0 12px rgba(96,205,255,.38);
+}
+.hg-tv .win-root { --sat: 12px; --sab: 12px; }
+.hg-tv .hpp-content { padding-inline: 24px; }
+.hg-tv .hpp-cards, .hg-tv .hpp-local-library,
+.hg-tv .refined-search .legacy-search-grid {
+  display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 18px;
+}
+.hg-tv .hpp-media-card { border-radius: 8px; }
+.hg-tv .hpp-media-card strong { font-size: 16px; }
+.hg-tv .hpp-media-card p { font-size: 13px; }
+.hg-tv .hg-tabbar span { font-size: 17px !important; }
+.hg-tv .hpp-page button, .hg-tv .refined-page button { scroll-margin: 12px; }
+.hg-tv .hpp-content, .hg-tv .hpp-scroll { scroll-padding: 12px; }
+@media (max-width: 720px) {
+  .hg-tv .hpp-cards, .hg-tv .hpp-local-library,
+  .hg-tv .refined-search .legacy-search-grid { grid-template-columns: repeat(4,minmax(0,1fr)); gap: 12px; }
+}
