@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { setMobileOrientation } from "../orientation";
-import { isMobile } from "../environment";
+import { isMobile, isTV } from "../environment";
 import { fmtTime } from "../format";
 import { useStore } from "../store";
 import { PlaybackWindowActions } from "./DesktopChrome";
@@ -219,6 +219,17 @@ export default function Feed({media, position, active=true, preparing=false, err
   useEffect(()=>{
     if(!active || controlsLocked)return;
     const key=(e:KeyboardEvent)=>{
+      if (isTV && !e.defaultPrevented && !panel && !document.querySelector("dialog[open]")) {
+        switch (e.key) {
+          case "MediaPlayPause": if (!e.repeat) videoRef.current?.toggle(); break;
+          case "MediaPlay": videoRef.current?.play(); break;
+          case "MediaPause": videoRef.current?.el()?.pause(); break;
+          case "MediaFastForward": videoRef.current?.seek(Math.min(duration || Infinity, time + 10)); break;
+          case "MediaRewind": videoRef.current?.seek(Math.max(0, time - 10)); break;
+          default: break;
+        }
+        if (["MediaPlayPause","MediaPlay","MediaPause","MediaFastForward","MediaRewind"].includes(e.key)) { e.preventDefault(); wake(); return; }
+      }
       if(e.defaultPrevented || document.querySelector("dialog[open]") || (e.target as HTMLElement).closest("input,textarea,select,button,[contenteditable=true]"))return;
       if(panel){if(e.key==="Escape"){e.preventDefault();setPanel(null);}return;}
       switch(e.key.toLowerCase()){
@@ -231,7 +242,7 @@ export default function Feed({media, position, active=true, preparing=false, err
       }
       wake();
     };window.addEventListener("keydown",key);return()=>window.removeEventListener("keydown",key);
-  },[active,controlsLocked,panel,time,onNext,onPrevious,fs,preview,onNextEpisode,onPreviousEpisode]);
+  },[active,controlsLocked,panel,time,duration,onNext,onPrevious,fs,preview,onNextEpisode,onPreviousEpisode]);
   const showDetails = () => { if (!isDesktop && fs) { setPanel('detail'); return; } setPanel(null); if (onOpenDetail) onOpenDetail(); else setPanel("detail"); };
   const panelContent=panel && <><header className="legacy-panel-heading"><h2>{{detail:"作品详情",episodes:"选集",comments:"评论",playback:"画质与线路",more:"更多播放选项"}[panel]}</h2><button aria-label="关闭面板" onClick={()=>setPanel(null)}><IClose size={18}/></button></header><div className="legacy-panel-body">
     {panel === "more" ? <div className="hg-more-menu">
@@ -685,7 +696,7 @@ export default function Feed({media, position, active=true, preparing=false, err
                         </button>
                       )}
                       <div className="absolute inset-x-0 z-30 px-4" style={{ bottom: vpLandscape ? 46 : "calc(var(--sab, 0px) + 52px)", height: 26 }}>
-                        <div className="relative h-full" style={{ touchAction: "none" }}
+                        {isTV ? <input aria-label="播放进度" type="range" className="hg-range w-full" min={0} max={duration || 1} step={5} value={Math.min(time, duration || 1)} disabled={!duration} onChange={e => { const target = Number(e.target.value); videoRef.current?.seek(target); setTime(target); }} /> : <div className="relative h-full" style={{ touchAction: "none" }}
                           onPointerDown={onBarDown} onPointerMove={onBarMove} onPointerUp={onBarUp} onPointerCancel={onBarUp}>
                           <div className={`absolute inset-x-0 bottom-[10px] rounded-full transition-all ${barPct !== null ? "h-[5px]" : "h-[3px]"}`}
                             style={{ background: "rgba(255,255,255,.3)" }}>
@@ -696,7 +707,7 @@ export default function Feed({media, position, active=true, preparing=false, err
                               {fmtTime(barPct * (duration || 0))} / {fmtTime(duration)}
                             </div>
                           )}
-                        </div>
+                        </div>}
                       </div>
                       <div className="absolute inset-x-0 z-40 flex items-center gap-3 px-4"
                         style={{ bottom: vpLandscape ? 10 : "calc(var(--sab, 0px) + 10px)" }}>
